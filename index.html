@@ -1,0 +1,1147 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Materi: Game Petualangan Interaktif (Python)</title>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Quicksand (bold) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@700&display=swap" rel="stylesheet">
+
+  <style>
+    :root { color-scheme: dark; }
+    body { font-family: "Quicksand", system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; }
+    .slide { display:none; }
+    .slide.active { display:block; }
+    pre { white-space: pre-wrap; word-break: break-word; }
+    .glass { background: rgba(2,6,23,.55); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+    .bgfx {
+      background-image:
+        radial-gradient(circle at 18% 10%, rgba(99,102,241,.22), transparent 45%),
+        radial-gradient(circle at 80% 0%, rgba(34,197,94,.12), transparent 40%),
+        radial-gradient(circle at 30% 92%, rgba(236,72,153,.16), transparent 45%),
+        linear-gradient(to bottom, rgba(2,6,23,1), rgba(2,6,23,.96));
+    }
+    .noise:before{
+      content:"";
+      position:fixed; inset:0;
+      pointer-events:none;
+      background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='.08'/%3E%3C/svg%3E");
+      mix-blend-mode: overlay;
+      opacity:.35;
+    }
+
+    /* Chat bubbles */
+    .chat { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace; }
+    .bubble { border:1px solid rgba(148,163,184,.25); background:rgba(2,6,23,.55); }
+    .bubble.user { border-color: rgba(99,102,241,.35); background: rgba(99,102,241,.10); }
+    .bubble.sys { border-color: rgba(34,197,94,.25); background: rgba(34,197,94,.08); }
+
+    /* State animation */
+    @keyframes pop {
+      0% { transform: scale(1); }
+      35% { transform: scale(1.06); }
+      100% { transform: scale(1); }
+    }
+    .pulse-pop { animation: pop .35s ease; }
+
+    @media print {
+      .slide { display:block !important; page-break-after: always; }
+      .no-print { display:none !important; }
+      body { background:white !important; }
+    }
+  </style>
+</head>
+
+<body class="noise bgfx text-slate-100 min-h-screen">
+  <!-- Minimal nav -->
+  <header class="no-print sticky top-0 z-40 border-b border-slate-800/70 glass">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="h-10 w-10 rounded-2xl bg-slate-900/60 border border-slate-700/70 grid place-items-center shadow">
+          <span class="text-lg">🎮</span>
+        </div>
+        <div class="leading-tight">
+          <div class="text-xs text-slate-300 tracking-wide">Materi untuk audience</div>
+          <div class="font-extrabold text-base md:text-lg">Game Petualangan Interaktif (Python)</div>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="btnPrev" class="px-3 py-2 rounded-2xl bg-slate-900/50 hover:bg-slate-800/70 border border-slate-700/70 text-sm shadow">←</button>
+        <button id="btnNext" class="px-3 py-2 rounded-2xl bg-indigo-600/90 hover:bg-indigo-500 border border-indigo-400/40 text-sm font-extrabold shadow">→</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Timer HUD (subtle) -->
+  <div class="no-print fixed right-4 bottom-4 z-50 w-[270px] max-w-[92vw]">
+    <div class="rounded-3xl border border-slate-800/70 glass shadow-2xl overflow-hidden">
+      <div class="px-4 pt-4 pb-3 flex items-center justify-between gap-3">
+        <div>
+          <div class="text-[11px] text-slate-300 tracking-wide">⏱ 20 MENIT</div>
+          <div class="flex items-end gap-2">
+            <div id="timerText" class="text-3xl font-extrabold">20:00</div>
+            <div id="timerState" class="text-[11px] text-slate-400 pb-1">ready</div>
+          </div>
+        </div>
+        <div class="text-right">
+          <div class="text-[11px] text-slate-300 tracking-wide">SLIDE</div>
+          <div id="counter" class="text-sm font-extrabold">1 / 1</div>
+        </div>
+      </div>
+      <div class="px-4 pb-4">
+        <div class="h-2 rounded-full bg-slate-900/70 border border-slate-700/60 overflow-hidden">
+          <div id="progress" class="h-full w-0 bg-indigo-500/90"></div>
+        </div>
+        <div class="mt-3 flex gap-2">
+          <button id="btnStartPause" class="flex-1 px-3 py-2 rounded-2xl bg-emerald-500/90 hover:bg-emerald-500 border border-emerald-300/30 text-sm font-extrabold shadow">
+            Start
+          </button>
+          <button id="btnReset" class="px-3 py-2 rounded-2xl bg-slate-900/60 hover:bg-slate-800/70 border border-slate-700/70 text-sm font-extrabold shadow">
+            Reset
+          </button>
+          <button id="btnHide" class="px-3 py-2 rounded-2xl bg-slate-900/60 hover:bg-slate-800/70 border border-slate-700/70 text-sm font-extrabold shadow">
+            Hide
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <main class="max-w-6xl mx-auto px-4 py-8">
+    <!-- Slide 1 -->
+    <section class="slide active">
+      <div class="rounded-[2rem] border border-slate-800/70 glass p-10 shadow-2xl">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-900/60 border border-slate-700/60 text-slate-200 text-xs font-extrabold tracking-wide">
+          Belajar “nyambungin konsep”
+        </div>
+
+        <h1 class="mt-5 text-4xl md:text-6xl font-extrabold leading-tight">
+          Dari Basic Python → <span class="text-indigo-300">Game</span>
+        </h1>
+
+        <p class="mt-4 text-lg text-slate-300 max-w-3xl font-bold">
+          Kita bikin game petualangan 3 stage. Yang penting bukan ceritanya—tapi bagaimana kode jadi <span class="text-slate-100">sistem</span>.
+        </p>
+
+        <div class="mt-8 grid md:grid-cols-3 gap-4">
+          <div class="rounded-3xl border border-slate-800/70 bg-slate-950/40 p-5">
+            <div class="text-slate-300 text-xs tracking-wide">Yang kamu latih</div>
+            <div class="text-xl font-extrabold mt-1">State</div>
+            <p class="mt-2 text-slate-300 font-bold text-sm">HP, Gold, Stage</p>
+          </div>
+          <div class="rounded-3xl border border-slate-800/70 bg-slate-950/40 p-5">
+            <div class="text-slate-300 text-xs tracking-wide">Yang kamu latih</div>
+            <div class="text-xl font-extrabold mt-1">Rules</div>
+            <p class="mt-2 text-slate-300 font-bold text-sm">if/elif/else + konsekuensi</p>
+          </div>
+          <div class="rounded-3xl border border-slate-800/70 bg-slate-950/40 p-5">
+            <div class="text-slate-300 text-xs tracking-wide">Yang kamu latih</div>
+            <div class="text-xl font-extrabold mt-1">Loop</div>
+            <p class="mt-2 text-slate-300 font-bold text-sm">jalan terus sampai selesai</p>
+          </div>
+        </div>
+
+        <div class="mt-8 rounded-3xl border border-indigo-500/25 bg-indigo-500/10 p-6">
+          <p class="font-extrabold">Intinya:</p>
+          <p class="mt-2 text-slate-200 font-bold">
+            Game = <span class="text-indigo-200 font-extrabold">state</span> (data)
+            + <span class="text-indigo-200 font-extrabold">rules</span> (aturan)
+            + <span class="text-indigo-200 font-extrabold">loop</span> (mesin yang hidup).
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Slide 2 -->
+    <section class="slide">
+      <div class="rounded-[2rem] border border-slate-800/70 glass p-10 shadow-2xl">
+        <h2 class="text-3xl md:text-4xl font-extrabold">Apa yang akan terjadi di game?</h2>
+        <p class="mt-3 text-slate-300 font-bold">Kamu memilih aksi → game mengubah status → game memberi hasil.</p>
+
+        <div class="mt-6 grid md:grid-cols-2 gap-6">
+          <div class="rounded-3xl border border-slate-800/70 bg-slate-950/40 p-6">
+            <div class="text-slate-300 text-xs tracking-wide mb-3">Contoh status (state)</div>
+            <div class="grid grid-cols-3 gap-3">
+              <div class="rounded-2xl border border-slate-800/70 bg-slate-950/50 p-4">
+                <div class="text-xs text-slate-400">HP</div>
+                <div class="text-2xl font-extrabold mt-1">100</div>
+              </div>
+              <div class="rounded-2xl border border-slate-800/70 bg-slate-950/50 p-4">
+                <div class="text-xs text-slate-400">Gold</div>
+                <div class="text-2xl font-extrabold mt-1">0</div>
+              </div>
+              <div class="rounded-2xl border border-slate-800/70 bg-slate-950/50 p-4">
+                <div class="text-xs text-slate-400">Stage</div>
+                <div class="text-2xl font-extrabold mt-1">1</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="rounded-3xl border border-slate-800/70 bg-slate-950/40 p-6">
+            <div class="text-slate-300 text-xs tracking-wide mb-3">Flow 3 stage</div>
+            <div class="rounded-3xl border border-slate-800/70 bg-slate-950 p-6 font-mono text-sm leading-relaxed">
+              Stage 1: Hutan (pilih kiri/kanan)<br/>
+              ↓<br/>
+              Stage 2: Goblin (serang/kabur)<br/>
+              ↓<br/>
+              Stage 3: Harta (cek gold → menang/kalah)
+            </div>
+          </div>
+        </div>
+
+        <div class="mt-8 rounded-3xl border border-emerald-500/25 bg-emerald-500/10 p-6">
+          <p class="font-extrabold">Kenapa ini penting?</p>
+          <p class="mt-2 text-slate-200 font-bold">
+            Karena kamu belajar bikin program yang punya “kehidupan”—bukan cuma sekali jalan lalu selesai.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Slide 3 -->
+    <section class="slide">
+      <div class="rounded-[2rem] border border-slate-800/70 glass p-10 shadow-2xl">
+        <h2 class="text-3xl md:text-4xl font-extrabold">Konsep 1: State = “Memori” Game</h2>
+        <p class="mt-3 text-slate-300 font-bold">State itu variabel yang nilainya berubah karena aksi pemain.</p>
+
+        <div class="mt-6 grid md:grid-cols-2 gap-6">
+          <div class="rounded-3xl border border-slate-800/70 bg-slate-950 p-6">
+            <div class="text-slate-300 text-xs tracking-wide mb-2">Contoh state</div>
+            <pre class="text-sm leading-relaxed font-mono text-slate-100"><code>player_hp = 100
+player_gold = 0
+stage = 1</code></pre>
+          </div>
+          <div class="rounded-3xl border border-slate-800/70 bg-slate-950/40 p-6">
+            <div class="text-slate-300 text-xs tracking-wide mb-3">Kenapa 3 ini?</div>
+            <ul class="space-y-2 text-slate-200 font-extrabold">
+              <li>HP menentukan game masih lanjut atau kalah</li>
+              <li>Gold menentukan kualitas ending</li>
+              <li>Stage menentukan “scene” yang harus dijalankan</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="mt-8 rounded-3xl border border-indigo-500/25 bg-indigo-500/10 p-6">
+          <p class="font-extrabold">Latihan cepat (di kepala):</p>
+          <p class="mt-2 text-slate-200 font-bold">
+            Kalau HP awal 100, kena damage 17 → HP jadi berapa? (Jawab: 83)
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Slide 4 -->
+    <section class="slide">
+      <div class="rounded-[2rem] border border-slate-800/70 glass p-10 shadow-2xl">
+        <h2 class="text-3xl md:text-4xl font-extrabold">Konsep 2: Rules = if/elif/else</h2>
+        <p class="mt-3 text-slate-300 font-bold">Rules itu “aturan dunia” yang menentukan konsekuensi.</p>
+
+        <div class="mt-6 grid md:grid-cols-2 gap-6">
+          <div class="rounded-3xl border border-slate-800/70 bg-slate-950 p-6">
+            <div class="text-slate-300 text-xs tracking-wide mb-2">Stage selector</div>
+            <pre class="text-sm leading-relaxed font-mono text-slate-100"><code>if stage == 1:
+    # scene hutan
+elif stage == 2:
+    # scene goblin
+elif stage == 3:
+    # scene harta</code></pre>
+          </div>
+
+          <div class="rounded-3xl border border-slate-800/70 bg-slate-950/40 p-6">
+            <div class="text-slate-300 text-xs tracking-wide mb-3">Inilah “alur cerita”</div>
+            <div class="rounded-3xl border border-slate-800/70 bg-slate-950/50 p-5">
+              <p class="text-slate-200 font-extrabold">Kenapa pakai stage?</p>
+              <p class="mt-2 text-slate-300 font-bold">
+                Biar program tahu “lagi di bagian cerita yang mana”, tanpa bikin if panjang yang acak.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div class="mt-8 rounded-3xl border border-emerald-500/25 bg-emerald-500/10 p-6">
+          <p class="font-extrabold">Cara berpikirnya:</p>
+          <p class="mt-2 text-slate-200 font-bold">
+            “Kalau kondisi A → lakukan X. Kalau kondisi B → lakukan Y.”
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Slide 5 -->
+    <section class="slide">
+      <div class="rounded-[2rem] border border-slate-800/70 glass p-10 shadow-2xl">
+        <h2 class="text-3xl md:text-4xl font-extrabold">Konsep 3: Loop = Game “Hidup”</h2>
+        <p class="mt-3 text-slate-300 font-bold">Loop bikin game berjalan terus sampai berhenti.</p>
+
+        <div class="mt-6 grid md:grid-cols-2 gap-6">
+          <div class="rounded-3xl border border-slate-800/70 bg-slate-950 p-6">
+            <div class="text-slate-300 text-xs tracking-wide mb-2">Dua loop penting</div>
+            <pre class="text-sm leading-relaxed font-mono text-slate-100"><code>while True:
+    # main lagi (restart)
+
+    while player_hp > 0:
+        # gameplay berjalan</code></pre>
+          </div>
+          <div class="rounded-3xl border border-slate-800/70 bg-slate-950/40 p-6">
+            <div class="text-slate-300 text-xs tracking-wide mb-3">Maknanya</div>
+            <ul class="space-y-2 text-slate-200 font-extrabold">
+              <li>Loop luar: “mau main lagi?”</li>
+              <li>Loop dalam: “player masih hidup?”</li>
+              <li><span class="text-indigo-200">break</span>: keluar saat game selesai</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="mt-8 rounded-3xl border border-indigo-500/25 bg-indigo-500/10 p-6">
+          <p class="font-extrabold">Kesimpulan cepat:</p>
+          <p class="mt-2 text-slate-200 font-bold">
+            Tanpa loop → program cuma sekali jalan. Dengan loop → program jadi interaktif & berulang.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Slide 6 -->
+    <section class="slide">
+      <div class="rounded-[2rem] border border-slate-800/70 glass p-10 shadow-2xl">
+        <h2 class="text-3xl md:text-4xl font-extrabold">Biar seru: Random + Konsekuensi</h2>
+        <p class="mt-3 text-slate-300 font-bold">Random bikin hasil tidak selalu sama → game bisa diulang.</p>
+
+        <div class="mt-6 grid md:grid-cols-2 gap-6">
+          <div class="rounded-3xl border border-slate-800/70 bg-slate-950 p-6">
+            <div class="text-slate-300 text-xs tracking-wide mb-2">Damage acak</div>
+            <pre class="text-sm leading-relaxed font-mono text-slate-100"><code>damage = random.randint(10, 20)
+player_hp -= damage</code></pre>
+          </div>
+          <div class="rounded-3xl border border-slate-800/70 bg-slate-950 p-6">
+            <div class="text-slate-300 text-xs tracking-wide mb-2">Peluang menang (50%)</div>
+            <pre class="text-sm leading-relaxed font-mono text-slate-100"><code>menang = random.choice([True, False])</code></pre>
+          </div>
+        </div>
+
+        <div class="mt-8 grid md:grid-cols-3 gap-4">
+          <div class="rounded-3xl border border-slate-800/70 bg-slate-950/40 p-5">
+            <div class="text-xs text-slate-400">Kalau kamu menang…</div>
+            <div class="mt-1 text-slate-100 font-extrabold">Gold bertambah</div>
+          </div>
+          <div class="rounded-3xl border border-slate-800/70 bg-slate-950/40 p-5">
+            <div class="text-xs text-slate-400">Kalau kamu kalah…</div>
+            <div class="mt-1 text-slate-100 font-extrabold">HP berkurang</div>
+          </div>
+          <div class="rounded-3xl border border-slate-800/70 bg-slate-950/40 p-5">
+            <div class="text-xs text-slate-400">Efeknya</div>
+            <div class="mt-1 text-slate-100 font-extrabold">Ending berubah</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Slide 7 -->
+    <section class="slide">
+      <div class="rounded-[2rem] border border-slate-800/70 glass p-10 shadow-2xl">
+        <h2 class="text-3xl md:text-4xl font-extrabold">Input yang “tahan typo”</h2>
+        <p class="mt-3 text-slate-300 font-bold">Input user sering aneh: “ KIRI ”, “KiRi”, dll.</p>
+
+        <div class="mt-6 grid md:grid-cols-2 gap-6">
+          <div class="rounded-3xl border border-slate-800/70 bg-slate-950 p-6">
+            <div class="text-slate-300 text-xs tracking-wide mb-2">Solusi</div>
+            <pre class="text-sm leading-relaxed font-mono text-slate-100"><code>pilihan = input("...").lower().strip()</code></pre>
+          </div>
+          <div class="rounded-3xl border border-slate-800/70 bg-slate-950/40 p-6">
+            <div class="text-slate-300 text-xs tracking-wide mb-3">Apa yang dilakukan?</div>
+            <ul class="space-y-2 text-slate-200 font-extrabold">
+              <li><span class="text-indigo-200">lower()</span> → jadi huruf kecil</li>
+              <li><span class="text-indigo-200">strip()</span> → buang spasi pinggir</li>
+              <li>Hasil: program lebih “kuat”</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="mt-8 rounded-3xl border border-emerald-500/25 bg-emerald-500/10 p-6">
+          <p class="font-extrabold">Contoh:</p>
+          <p class="mt-2 text-slate-200 font-bold">
+            Input “  KIRI  ” → setelah dibersihkan jadi “kiri”.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Slide 8 (NEW) Chat log run #1 -->
+    <section class="slide">
+      <div class="rounded-[2rem] border border-slate-800/70 glass p-10 shadow-2xl">
+        <h2 class="text-3xl md:text-4xl font-extrabold">Contoh 1 Run Game (1/2)</h2>
+        <p class="mt-3 text-slate-300 font-bold">Ini contoh “percakapan” pemain dengan program.</p>
+
+        <div class="mt-6 grid md:grid-cols-2 gap-6">
+          <div class="rounded-3xl border border-slate-800/70 bg-slate-950/40 p-6">
+            <div class="text-slate-300 text-xs tracking-wide mb-3">Chat log</div>
+
+            <div class="space-y-3 chat text-sm">
+              <div class="bubble sys rounded-2xl p-3">
+                <div class="text-slate-200">Selamat datang di Petualangan Mencari Harta Karun!</div>
+                <div class="text-slate-400 mt-1">Siapa nama pahlawan kita?</div>
+              </div>
+
+              <div class="bubble user rounded-2xl p-3 text-right">
+                <div class="text-indigo-200">Batman</div>
+              </div>
+
+              <div class="bubble sys rounded-2xl p-3">
+                <div class="text-slate-200">Baiklah, Batman. Kamu punya 100 HP.</div>
+                <div class="text-slate-400 mt-1">Stage 1 — Hutan Gelap</div>
+                <div class="text-slate-400">Pilih jalur: kiri / kanan</div>
+              </div>
+
+              <div class="bubble user rounded-2xl p-3 text-right">
+                <div class="text-indigo-200">kiri</div>
+              </div>
+
+              <div class="bubble sys rounded-2xl p-3">
+                <div class="text-slate-200">Kamu menemukan 12 koin emas!</div>
+                <div class="text-slate-400 mt-1">Gold = 12 • Stage = 2</div>
+              </div>
+
+              <div class="bubble sys rounded-2xl p-3">
+                <div class="text-slate-400">Stage 2 — Jembatan Goyang</div>
+                <div class="text-slate-400">Goblin menghadang! serang / kabur</div>
+              </div>
+
+              <div class="bubble user rounded-2xl p-3 text-right">
+                <div class="text-indigo-200">serang</div>
+              </div>
+
+              <div class="bubble sys rounded-2xl p-3">
+                <div class="text-slate-200">Kamu MENANG! Goblin menjatuhkan 24 emas.</div>
+                <div class="text-slate-400 mt-1">Gold = 36 • Stage = 3</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="rounded-3xl border border-slate-800/70 bg-slate-950/40 p-6">
+            <div class="text-slate-300 text-xs tracking-wide mb-3">Apa yang bisa kamu simpulkan?</div>
+            <ul class="space-y-3 text-slate-200 font-extrabold">
+              <li>✅ Pilihan pemain mengubah <span class="text-indigo-200">state</span> (Gold/HP/Stage)</li>
+              <li>✅ Random bikin hasil berbeda tiap run</li>
+              <li>✅ Setelah Stage 2 selesai, selalu pindah ke Stage 3</li>
+            </ul>
+
+            <div class="mt-6 rounded-3xl border border-indigo-500/25 bg-indigo-500/10 p-6">
+              <p class="font-extrabold">Kunci:</p>
+              <p class="mt-2 text-slate-200 font-bold">
+                Program = membaca input → hitung konsekuensi → update state → tampilkan output.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Slide 9 (NEW) Chat log run #2 -->
+    <section class="slide">
+      <div class="rounded-[2rem] border border-slate-800/70 glass p-10 shadow-2xl">
+        <h2 class="text-3xl md:text-4xl font-extrabold">Contoh 1 Run Game (2/2)</h2>
+        <p class="mt-3 text-slate-300 font-bold">Contoh run lain: pilihan beda → konsekuensi beda → ending beda.</p>
+
+        <div class="mt-6 grid md:grid-cols-2 gap-6">
+          <div class="rounded-3xl border border-slate-800/70 bg-slate-950/40 p-6">
+            <div class="text-slate-300 text-xs tracking-wide mb-3">Chat log (run lain)</div>
+
+            <div class="space-y-3 chat text-sm">
+              <div class="bubble sys rounded-2xl p-3">
+                <div class="text-slate-400">Stage 1 — Hutan Gelap</div>
+                <div class="text-slate-400">Pilih jalur: kiri / kanan</div>
+              </div>
+
+              <div class="bubble user rounded-2xl p-3 text-right">
+                <div class="text-indigo-200">kanan</div>
+              </div>
+
+              <div class="bubble sys rounded-2xl p-3">
+                <div class="text-slate-200">Kamu terpeleset! Kena 18 damage.</div>
+                <div class="text-slate-400 mt-1">HP = 82 • Stage = 2</div>
+              </div>
+
+              <div class="bubble sys rounded-2xl p-3">
+                <div class="text-slate-400">Stage 2 — Goblin</div>
+                <div class="text-slate-400">serang / kabur</div>
+              </div>
+
+              <div class="bubble user rounded-2xl p-3 text-right">
+                <div class="text-indigo-200">kabur</div>
+              </div>
+
+              <div class="bubble sys rounded-2xl p-3">
+                <div class="text-slate-200">Kamu kena pukul dari belakang! -22 HP.</div>
+                <div class="text-slate-400 mt-1">HP = 60 • Gold = 0 • Stage = 3</div>
+              </div>
+
+              <div class="bubble sys rounded-2xl p-3">
+                <div class="text-slate-400">Stage 3 — Ruang Harta</div>
+                <div class="text-slate-200">Gold kamu kurang → ending “coba lagi”.</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="rounded-3xl border border-slate-800/70 bg-slate-950/40 p-6">
+            <div class="text-slate-300 text-xs tracking-wide mb-3">Kenapa ending bisa beda?</div>
+
+            <div class="space-y-4">
+              <div class="rounded-3xl border border-slate-800/70 bg-slate-950/50 p-5">
+                <p class="text-slate-200 font-extrabold">Karena state akhirnya beda:</p>
+                <p class="mt-2 text-slate-300 font-bold">
+                  Run ini Gold rendah → tidak memenuhi rule menang.
+                </p>
+              </div>
+
+              <div class="rounded-3xl border border-indigo-500/25 bg-indigo-500/10 p-6">
+                <p class="font-extrabold">Rule menang (contoh):</p>
+                <pre class="mt-3 text-sm font-mono text-slate-100"><code>if player_gold > 30:
+    MENANG
+else:
+    COBA LAGI</code></pre>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Slide 10 (NEW) Animated state cards diagram -->
+    <section class="slide" id="slideStateAnim">
+      <div class="rounded-[2rem] border border-slate-800/70 glass p-10 shadow-2xl">
+        <div class="flex flex-col md:flex-row md:items-end md:justify-between gap-4">
+          <div>
+            <h2 class="text-3xl md:text-4xl font-extrabold">Diagram: State Berubah</h2>
+            <p class="mt-3 text-slate-300 font-bold">
+              Lihat bagaimana 1 pilihan mengubah HP/Gold/Stage (seperti “dashboard” game).
+            </p>
+          </div>
+          <div class="no-print flex gap-2">
+            <button id="btnReplayAnim" class="px-4 py-2 rounded-2xl bg-indigo-600/90 hover:bg-indigo-500 border border-indigo-400/40 text-sm font-extrabold shadow">
+              Replay
+            </button>
+            <button id="btnPauseAnim" class="px-4 py-2 rounded-2xl bg-slate-900/60 hover:bg-slate-800/70 border border-slate-700/70 text-sm font-extrabold shadow">
+              Pause
+            </button>
+          </div>
+        </div>
+
+        <div class="mt-8 grid lg:grid-cols-3 gap-6">
+          <!-- State cards -->
+          <div class="rounded-3xl border border-slate-800/70 bg-slate-950/40 p-6">
+            <div class="text-slate-300 text-xs tracking-wide mb-4">STATE (LIVE)</div>
+
+            <div class="grid grid-cols-3 gap-3">
+              <div id="cardHP" class="rounded-2xl border border-slate-800/70 bg-slate-950/50 p-4">
+                <div class="text-xs text-slate-400">HP</div>
+                <div id="valHP" class="text-3xl font-extrabold mt-1">100</div>
+                <div id="deltaHP" class="text-xs mt-2 text-slate-400">—</div>
+              </div>
+
+              <div id="cardGold" class="rounded-2xl border border-slate-800/70 bg-slate-950/50 p-4">
+                <div class="text-xs text-slate-400">Gold</div>
+                <div id="valGold" class="text-3xl font-extrabold mt-1">0</div>
+                <div id="deltaGold" class="text-xs mt-2 text-slate-400">—</div>
+              </div>
+
+              <div id="cardStage" class="rounded-2xl border border-slate-800/70 bg-slate-950/50 p-4">
+                <div class="text-xs text-slate-400">Stage</div>
+                <div id="valStage" class="text-3xl font-extrabold mt-1">1</div>
+                <div id="deltaStage" class="text-xs mt-2 text-slate-400">—</div>
+              </div>
+            </div>
+
+            <div class="mt-5 rounded-3xl border border-emerald-500/25 bg-emerald-500/10 p-5">
+              <p class="font-extrabold">Yang kamu amati:</p>
+              <p class="mt-2 text-slate-200 font-bold">
+                Perubahan state terjadi setelah input diproses.
+              </p>
+            </div>
+          </div>
+
+          <!-- Timeline -->
+          <div class="rounded-3xl border border-slate-800/70 bg-slate-950/40 p-6 lg:col-span-2">
+            <div class="text-slate-300 text-xs tracking-wide mb-4">URUTAN KEJADIAN (AUTO)</div>
+
+            <div class="space-y-3">
+              <div id="step1" class="rounded-3xl border border-slate-800/70 bg-slate-950/50 p-5">
+                <div class="flex items-center justify-between">
+                  <div class="font-extrabold">Step 1</div>
+                  <div class="text-xs text-slate-400">Stage 1</div>
+                </div>
+                <p class="mt-2 text-slate-300 font-bold">Pemain pilih: <span class="text-indigo-200">kiri</span></p>
+              </div>
+
+              <div id="step2" class="rounded-3xl border border-slate-800/70 bg-slate-950/50 p-5">
+                <div class="flex items-center justify-between">
+                  <div class="font-extrabold">Step 2</div>
+                  <div class="text-xs text-slate-400">Update state</div>
+                </div>
+                <p class="mt-2 text-slate-300 font-bold">Gold +12, Stage → 2</p>
+              </div>
+
+              <div id="step3" class="rounded-3xl border border-slate-800/70 bg-slate-950/50 p-5">
+                <div class="flex items-center justify-between">
+                  <div class="font-extrabold">Step 3</div>
+                  <div class="text-xs text-slate-400">Stage 2</div>
+                </div>
+                <p class="mt-2 text-slate-300 font-bold">Pemain pilih: <span class="text-indigo-200">serang</span></p>
+              </div>
+
+              <div id="step4" class="rounded-3xl border border-slate-800/70 bg-slate-950/50 p-5">
+                <div class="flex items-center justify-between">
+                  <div class="font-extrabold">Step 4</div>
+                  <div class="text-xs text-slate-400">Random</div>
+                </div>
+                <p class="mt-2 text-slate-300 font-bold">Menang → Gold +24, Stage → 3</p>
+              </div>
+
+              <div id="step5" class="rounded-3xl border border-slate-800/70 bg-slate-950/50 p-5">
+                <div class="flex items-center justify-between">
+                  <div class="font-extrabold">Step 5</div>
+                  <div class="text-xs text-slate-400">Ending</div>
+                </div>
+                <p class="mt-2 text-slate-300 font-bold">Gold &gt; 30 → <span class="text-emerald-200">MENANG</span></p>
+              </div>
+            </div>
+
+            <div class="mt-6 rounded-3xl border border-indigo-500/25 bg-indigo-500/10 p-6">
+              <p class="font-extrabold">Kesimpulan:</p>
+              <p class="mt-2 text-slate-200 font-bold">
+                “State berubah” = inti dari program interaktif (game / aplikasi / sistem).
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Slide 11 -->
+    <section class="slide">
+      <div class="rounded-[2rem] border border-slate-800/70 glass p-10 shadow-2xl">
+        <h2 class="text-3xl md:text-4xl font-extrabold">Ending yang ditentukan data</h2>
+        <p class="mt-3 text-slate-300 font-bold">Kemenangan ditentukan oleh <span class="text-slate-100">gold</span> yang kamu kumpulkan.</p>
+
+        <div class="mt-6 grid md:grid-cols-2 gap-6">
+          <div class="rounded-3xl border border-slate-800/70 bg-slate-950 p-6">
+            <div class="text-slate-300 text-xs tracking-wide mb-2">Rule menang</div>
+            <pre class="text-sm leading-relaxed font-mono text-slate-100"><code>if player_gold > 30:
+    print("MENANG!")
+else:
+    print("Coba lagi!")</code></pre>
+          </div>
+          <div class="rounded-3xl border border-slate-800/70 bg-slate-950/40 p-6">
+            <div class="text-slate-300 text-xs tracking-wide mb-3">Kenapa ini keren?</div>
+            <ul class="space-y-2 text-slate-200 font-extrabold">
+              <li>Ending jadi “adil” karena berdasarkan hasil</li>
+              <li>Kalau aturan berubah, cukup ubah 1 angka</li>
+              <li>Kamu belajar “design rule” game</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="mt-8 rounded-3xl border border-indigo-500/25 bg-indigo-500/10 p-6">
+          <p class="font-extrabold">Coba pikir:</p>
+          <p class="mt-2 text-slate-200 font-bold">
+            Kalau threshold 30 jadi 20, game jadi lebih mudah atau lebih sulit?
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Slide 12 -->
+    <section class="slide">
+      <div class="rounded-[2rem] border border-slate-800/70 glass p-10 shadow-2xl">
+        <h2 class="text-3xl md:text-4xl font-extrabold">Upgrade yang gampang (karena struktur rapi)</h2>
+        <p class="mt-3 text-slate-300 font-bold">Kalau struktur sudah benar, nambah fitur itu “nambah blok”, bukan rewrite.</p>
+
+        <div class="mt-6 grid md:grid-cols-3 gap-6">
+          <div class="rounded-3xl border border-slate-800/70 bg-slate-950/40 p-6">
+            <div class="text-indigo-200 font-extrabold">1) Peluang 70%</div>
+            <pre class="mt-3 text-sm font-mono text-slate-100"><code>menang = random.random() < 0.7</code></pre>
+            <p class="mt-3 text-slate-300 font-bold text-sm">Atur tingkat kesulitan.</p>
+          </div>
+          <div class="rounded-3xl border border-slate-800/70 bg-slate-950/40 p-6">
+            <div class="text-indigo-200 font-extrabold">2) Heal</div>
+            <pre class="mt-3 text-sm font-mono text-slate-100"><code>player_hp = min(100, player_hp + 20)</code></pre>
+            <p class="mt-3 text-slate-300 font-bold text-sm">Kenalin batas maksimum.</p>
+          </div>
+          <div class="rounded-3xl border border-slate-800/70 bg-slate-950/40 p-6">
+            <div class="text-indigo-200 font-extrabold">3) Stage baru</div>
+            <pre class="mt-3 text-sm font-mono text-slate-100"><code>elif stage == 4:
+    # boss / puzzle</code></pre>
+            <p class="mt-3 text-slate-300 font-bold text-sm">Tambah konten tanpa merusak yang lama.</p>
+          </div>
+        </div>
+
+        <div class="mt-8 rounded-3xl border border-emerald-500/25 bg-emerald-500/10 p-6">
+          <p class="font-extrabold">Kesimpulan:</p>
+          <p class="mt-2 text-slate-200 font-bold">
+            Ini cara berpikir yang sama dipakai di aplikasi besar: data (state) + aturan (rules) + alur (flow).
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Slide 13 -->
+    <section class="slide">
+      <div class="rounded-[2rem] border border-slate-800/70 glass p-10 shadow-2xl">
+        <h2 class="text-3xl md:text-4xl font-extrabold">Tantangan (buat kamu)</h2>
+        <p class="mt-3 text-slate-300 font-bold">Kalau kamu bisa ini, berarti kamu paham sistemnya.</p>
+
+        <div class="mt-6 grid md:grid-cols-2 gap-6">
+          <div class="rounded-3xl border border-slate-800/70 bg-slate-950/40 p-6">
+            <div class="text-slate-300 text-xs tracking-wide mb-3">Challenge</div>
+            <ol class="list-decimal ml-5 space-y-2 text-slate-200 font-extrabold">
+              <li>Tambah pilihan <span class="text-indigo-200">heal</span> di stage 2</li>
+              <li>Tambah <span class="text-indigo-200">stage 4</span> (boss atau puzzle)</li>
+              <li>Win condition: <span class="text-indigo-200">gold ≥ 25</span> DAN <span class="text-indigo-200">hp ≥ 30</span></li>
+            </ol>
+          </div>
+          <div class="rounded-3xl border border-slate-800/70 bg-slate-950/40 p-6">
+            <div class="text-slate-300 text-xs tracking-wide mb-3">Petunjuk</div>
+            <ul class="space-y-2 text-slate-200 font-extrabold">
+              <li>Tambah opsi baru = tambah cabang if</li>
+              <li>Stage baru = tambah <span class="font-mono bg-slate-900/70 px-2 py-1 rounded">elif stage == 4</span></li>
+              <li>Win condition baru = gabung kondisi pakai <span class="text-indigo-200">and</span></li>
+            </ul>
+            <pre class="mt-4 text-sm font-mono text-slate-100"><code>if player_gold >= 25 and player_hp >= 30:
+    ...</code></pre>
+          </div>
+        </div>
+
+        <div class="mt-8 rounded-3xl border border-indigo-500/25 bg-indigo-500/10 p-6">
+          <p class="text-slate-200 font-extrabold">
+            Kamu boleh ganti cerita—tapi struktur state/rules/loop tetap sama.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Slide 14 (NEW) Full source code + copy -->
+    <section class="slide">
+      <div class="rounded-[2rem] border border-slate-800/70 glass p-10 shadow-2xl">
+        <div class="flex flex-col md:flex-row md:items-end md:justify-between gap-4">
+          <div>
+            <h2 class="text-3xl md:text-4xl font-extrabold">Full Source Code (Copy)</h2>
+            <p class="mt-3 text-slate-300 font-bold">Silakan copy & jalankan di Python (terminal / repl).</p>
+          </div>
+          <div class="no-print flex gap-2">
+            <button id="btnCopyCode" class="px-4 py-2 rounded-2xl bg-indigo-600/90 hover:bg-indigo-500 border border-indigo-400/40 text-sm font-extrabold shadow">
+              Copy Code
+            </button>
+            <button id="btnSelectCode" class="px-4 py-2 rounded-2xl bg-slate-900/60 hover:bg-slate-800/70 border border-slate-700/70 text-sm font-extrabold shadow">
+              Select
+            </button>
+          </div>
+        </div>
+
+        <div class="mt-6 rounded-3xl border border-slate-800/70 bg-slate-950 p-6">
+          <pre id="fullSource" class="text-xs md:text-sm leading-relaxed font-mono text-slate-100"><code>import random
+import time
+
+def jeda(detik):
+    time.sleep(detik)
+
+# =======================================================
+# ==         PETUALANGAN MENCARI HARTA KARUN           ==
+# =======================================================
+
+while True:
+    player_hp = 100
+    player_gold = 0
+    stage = 1
+
+    print("\n\n=======================================================")
+    print("Selamat datang di Petualangan Mencari Harta Karun!")
+    player_name = input("Siapa nama pahlawan kita? ")
+    print(f"\nBaiklah, {player_name}. Petualanganmu dimulai sekarang!")
+    print("Kamu memiliki 100 HP. Jangan sampai habis!")
+    jeda(1)
+
+    while player_hp > 0:
+
+        if stage == 1:
+            print("\n--- Kamu berada di Hutan Gelap ---")
+            print("Di depanmu ada dua jalur: 'kiri' dan 'kanan'.")
+            pilihan = input("Jalur mana yang kamu pilih? (kiri/kanan): ").lower().strip()
+
+            if pilihan == 'kiri':
+                print("\nKamu memilih jalur kiri dan menemukan sebuah kantung kecil.")
+                emas_ditemukan = random.randint(5, 15)
+                player_gold += emas_ditemukan
+                print(f"Isinya {emas_ditemukan} koin emas! Emasmu sekarang {player_gold}.")
+                jeda(1)
+                print("Kamu melanjutkan perjalanan lebih dalam.")
+                stage = 2
+
+            elif pilihan == 'kanan':
+                print("\nJalur kanan ternyata adalah jalan buntu dan licin.")
+                print("Kamu terpeleset dan terluka...")
+                damage = random.randint(10, 20)
+                player_hp -= damage
+                print(f"Kamu kehilangan {damage} HP. Sisa HP-mu: {player_hp}.")
+                jeda(1)
+                print("Kamu kembali dan melanjutkan perjalanan.")
+                stage = 2
+
+            else:
+                print("Pilihan tidak valid! Kamu kebingungan dan hanya diam di tempat.")
+                jeda(1)
+
+        elif stage == 2:
+            print("\n--- Kamu tiba di sebuah Jembatan Goyang ---")
+            print("Seekor Goblin penjaga menghadangmu!")
+            print("Apa yang akan kamu lakukan? ('serang' / 'kabur')")
+            pilihan = input("Pilihanmu: ").lower().strip()
+
+            if pilihan == 'serang':
+                print("\nKamu memutuskan untuk melawan Goblin!")
+                jeda(1)
+                peluang_menang = random.choice([True, False])
+
+                if peluang_menang:
+                    print("Pertarungan sengit! Kamu berhasil mengalahkan Goblin!")
+                    emas_ditemukan = random.randint(20, 30)
+                    player_gold += emas_ditemukan
+                    print(f"Goblin menjatuhkan {emas_ditemukan} koin emas. Emasmu sekarang {player_gold}.")
+                    stage = 3
+                else:
+                    print("Goblin terlalu kuat! Kamu kalah dan terluka parah saat melarikan diri.")
+                    damage = random.randint(25, 40)
+                    player_hp -= damage
+                    print(f"Kamu kehilangan {damage} HP. Sisa HP-mu: {player_hp}.")
+                    jeda(1)
+                    print("Meskipun terluka, kamu berhasil menyeberangi jembatan.")
+                    stage = 3
+
+            elif pilihan == 'kabur':
+                print("\nKamu mencoba kabur, tapi Goblin berhasil memukulmu dari belakang!")
+                damage = random.randint(15, 25)
+                player_hp -= damage
+                print(f"Kamu kehilangan {damage} HP. Sisa HP-mu: {player_hp}.")
+                jeda(1)
+                print("Kamu berhasil lari menyeberangi jembatan.")
+                stage = 3
+
+            else:
+                print("Pilihan tidak valid! Goblin menyerang saat kamu ragu-ragu!")
+                damage = random.randint(20, 30)
+                player_hp -= damage
+                print(f"Kamu kehilangan {damage} HP. Sisa HP-mu: {player_hp}.")
+                stage = 3
+
+        elif stage == 3:
+            print("\n--- Kamu berhasil tiba di Ruang Harta Karun! ---")
+            print("Kamu menemukan peti harta karun legendaris!")
+            jeda(1)
+
+            if player_gold > 30:
+                print(f"Dengan {player_gold} emas, kamu membuka peti dan pulang sebagai pahlawan kaya raya!")
+                print(f"SELAMAT, {player_name}! KAMU MENANG!")
+            else:
+                print(f"Sayangnya, dengan hanya {player_gold} emas, kamu hanya bisa membawa pulang beberapa pernak-pernik.")
+                print(f"Petualangan yang lumayan, {player_name}! Coba lagi untuk hasil lebih baik!")
+
+            break
+
+    if player_hp <= 0:
+        print(f"\nDarahmu telah habis... Petualangan {player_name} berakhir di sini.")
+        print("GAME OVER")
+
+    main_lagi = input("\nApakah kamu ingin bermain lagi? (ya/tidak): ").lower().strip()
+    if main_lagi != 'ya':
+        break
+
+print("\nTerima kasih telah bermain!")</code></pre>
+        </div>
+
+        <div class="mt-6 rounded-3xl border border-emerald-500/25 bg-emerald-500/10 p-6">
+          <p class="font-extrabold">Tips:</p>
+          <p class="mt-2 text-slate-200 font-bold">
+            Mau versi lebih “challenge”? Tambahin: heal, peluang 70%, atau stage 4 (boss/puzzle).
+          </p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // ---------------- Slides ----------------
+    const slides = Array.from(document.querySelectorAll(".slide"));
+    const counter = document.getElementById("counter");
+    const btnPrev = document.getElementById("btnPrev");
+    const btnNext = document.getElementById("btnNext");
+
+    let idx = 0;
+
+    function renderSlides() {
+      slides.forEach((s, i) => s.classList.toggle("active", i === idx));
+      counter.textContent = `${idx + 1} / ${slides.length}`;
+      history.replaceState(null, "", `#${idx + 1}`);
+      document.title = `(${idx + 1}/${slides.length}) Materi: Game Petualangan (Python)`;
+
+      // Auto-run state animation when entering that slide
+      const current = slides[idx];
+      if (current && current.id === "slideStateAnim") {
+        startStateAnim(true);
+      } else {
+        stopStateAnim();
+      }
+    }
+
+    function clamp(n, lo, hi) { return Math.max(lo, Math.min(hi, n)); }
+    function go(n) { idx = clamp(n, 0, slides.length - 1); renderSlides(); }
+    function next() { go(idx + 1); }
+    function prev() { go(idx - 1); }
+
+    btnNext?.addEventListener("click", next);
+    btnPrev?.addEventListener("click", prev);
+
+    // Load from hash
+    const h = (location.hash || "").replace("#", "");
+    const hn = parseInt(h, 10);
+    if (!isNaN(hn) && hn >= 1 && hn <= slides.length) idx = hn - 1;
+
+    window.addEventListener("keydown", (e) => {
+      const k = e.key.toLowerCase();
+      if (k === "arrowright" || k === " " || k === "pagedown") { e.preventDefault(); next(); }
+      if (k === "arrowleft" || k === "pageup") { e.preventDefault(); prev(); }
+      if (k === "home") { e.preventDefault(); go(0); }
+      if (k === "end") { e.preventDefault(); go(slides.length - 1); }
+      if (k === "p") { e.preventDefault(); window.print(); }
+      if (k === "t") { e.preventDefault(); toggleTimer(); }
+      if (k === "r") { e.preventDefault(); resetTimer(); }
+    });
+
+    // ---------------- Timer (20 minutes) ----------------
+    const TOTAL_SECONDS = 20 * 60;
+    let remaining = TOTAL_SECONDS;
+    let running = false;
+    let raf = null;
+    let lastTick = null;
+
+    const timerText = document.getElementById("timerText");
+    const timerState = document.getElementById("timerState");
+    const progress = document.getElementById("progress");
+    const btnStartPause = document.getElementById("btnStartPause");
+    const btnReset = document.getElementById("btnReset");
+    const btnHide = document.getElementById("btnHide");
+
+    function fmt(sec) {
+      sec = Math.max(0, Math.floor(sec));
+      const m = Math.floor(sec / 60);
+      const s = sec % 60;
+      return String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0");
+    }
+
+    function setTimerUI() {
+      timerText.textContent = fmt(remaining);
+      const done = (TOTAL_SECONDS - remaining) / TOTAL_SECONDS;
+      progress.style.width = `${Math.min(100, Math.max(0, done * 100))}%`;
+      if (!running && remaining === TOTAL_SECONDS) timerState.textContent = "ready";
+      else if (running) timerState.textContent = "running";
+      else timerState.textContent = "paused";
+      if (remaining <= 0) timerState.textContent = "done";
+    }
+
+    function tick(ts) {
+      if (!running) return;
+      if (lastTick == null) lastTick = ts;
+      const delta = (ts - lastTick) / 1000;
+      lastTick = ts;
+
+      remaining -= delta;
+      if (remaining <= 0) {
+        remaining = 0;
+        running = false;
+      }
+      setTimerUI();
+      if (running) raf = requestAnimationFrame(tick);
+      else raf = null;
+    }
+
+    function start() {
+      if (remaining <= 0) remaining = TOTAL_SECONDS;
+      running = true;
+      lastTick = null;
+      btnStartPause.textContent = "Pause";
+      btnStartPause.classList.remove("bg-emerald-500/90","hover:bg-emerald-500");
+      btnStartPause.classList.add("bg-amber-500/90","hover:bg-amber-500");
+      setTimerUI();
+      raf = requestAnimationFrame(tick);
+    }
+
+    function pause() {
+      running = false;
+      lastTick = null;
+      btnStartPause.textContent = "Start";
+      btnStartPause.classList.remove("bg-amber-500/90","hover:bg-amber-500");
+      btnStartPause.classList.add("bg-emerald-500/90","hover:bg-emerald-500");
+      setTimerUI();
+      if (raf) cancelAnimationFrame(raf);
+      raf = null;
+    }
+
+    function toggleTimer() { running ? pause() : start(); }
+    function resetTimer() { pause(); remaining = TOTAL_SECONDS; setTimerUI(); }
+
+    btnStartPause?.addEventListener("click", toggleTimer);
+    btnReset?.addEventListener("click", resetTimer);
+    btnHide?.addEventListener("click", () => {
+      const hud = document.querySelector(".no-print.fixed.right-4.bottom-4");
+      if (!hud) return;
+      hud.classList.toggle("opacity-0");
+      hud.classList.toggle("pointer-events-none");
+    });
+
+    // ---------------- Full code copy ----------------
+    const btnCopyCode = document.getElementById("btnCopyCode");
+    const btnSelectCode = document.getElementById("btnSelectCode");
+    const fullSource = document.getElementById("fullSource");
+
+    btnCopyCode?.addEventListener("click", async () => {
+      try {
+        const text = fullSource.innerText;
+        await navigator.clipboard.writeText(text);
+        btnCopyCode.textContent = "Copied ✓";
+        setTimeout(() => btnCopyCode.textContent = "Copy Code", 1200);
+      } catch {
+        alert("Gagal copy. Coba manual block lalu copy.");
+      }
+    });
+
+    btnSelectCode?.addEventListener("click", () => {
+      const range = document.createRange();
+      range.selectNodeContents(fullSource);
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+    });
+
+    // ---------------- State animation (cards) ----------------
+    const btnReplayAnim = document.getElementById("btnReplayAnim");
+    const btnPauseAnim = document.getElementById("btnPauseAnim");
+
+    const valHP = document.getElementById("valHP");
+    const valGold = document.getElementById("valGold");
+    const valStage = document.getElementById("valStage");
+    const deltaHP = document.getElementById("deltaHP");
+    const deltaGold = document.getElementById("deltaGold");
+    const deltaStage = document.getElementById("deltaStage");
+
+    const cardHP = document.getElementById("cardHP");
+    const cardGold = document.getElementById("cardGold");
+    const cardStage = document.getElementById("cardStage");
+
+    const steps = [
+      { t: 0,  hp:100, gold:0,  stage:1, dHP:"—",      dGold:"—",       dStage:"—",     focus:"step1" },
+      { t: 900, hp:100, gold:0,  stage:1, dHP:"0",     dGold:"0",       dStage:"0",     focus:"step1" },
+      { t: 1700,hp:100, gold:12, stage:2, dHP:"0",     dGold:"+12",     dStage:"→ 2",   focus:"step2", pop:["gold","stage"] },
+      { t: 2600,hp:100, gold:12, stage:2, dHP:"0",     dGold:"0",       dStage:"0",     focus:"step3" },
+      { t: 3600,hp:100, gold:36, stage:3, dHP:"0",     dGold:"+24",     dStage:"→ 3",   focus:"step4", pop:["gold","stage"] },
+      { t: 4700,hp:100, gold:36, stage:3, dHP:"0",     dGold:"0",       dStage:"0",     focus:"step5" },
+    ];
+
+    let animTimeouts = [];
+    let animRunning = false;
+
+    function clearStepHighlights() {
+      ["step1","step2","step3","step4","step5"].forEach(id=>{
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.classList.remove("border-indigo-400/60");
+        el.classList.add("border-slate-800/70");
+      });
+    }
+
+    function highlightStep(id) {
+      clearStepHighlights();
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.classList.remove("border-slate-800/70");
+      el.classList.add("border-indigo-400/60");
+    }
+
+    function popCard(which) {
+      const map = { hp: cardHP, gold: cardGold, stage: cardStage };
+      const el = map[which];
+      if (!el) return;
+      el.classList.remove("pulse-pop");
+      // reflow to restart animation
+      void el.offsetWidth;
+      el.classList.add("pulse-pop");
+    }
+
+    function applyState(s) {
+      valHP.textContent = s.hp;
+      valGold.textContent = s.gold;
+      valStage.textContent = s.stage;
+
+      deltaHP.textContent = s.dHP.startsWith("-") ? s.dHP : (s.dHP === "—" ? "—" : `Δ ${s.dHP}`);
+      deltaGold.textContent = s.dGold.startsWith("+") ? s.dGold : (s.dGold === "—" ? "—" : `Δ ${s.dGold}`);
+      deltaStage.textContent = s.dStage.includes("→") ? s.dStage : (s.dStage === "—" ? "—" : `Δ ${s.dStage}`);
+
+      // color deltas
+      deltaHP.className = "text-xs mt-2 " + (s.dHP.startsWith("-") ? "text-rose-300" : "text-slate-400");
+      deltaGold.className = "text-xs mt-2 " + (s.dGold.startsWith("+") ? "text-emerald-300" : "text-slate-400");
+      deltaStage.className = "text-xs mt-2 " + (s.dStage.includes("→") ? "text-indigo-300" : "text-slate-400");
+
+      highlightStep(s.focus);
+
+      if (s.pop) s.pop.forEach(popCard);
+    }
+
+    function stopStateAnim() {
+      animTimeouts.forEach(clearTimeout);
+      animTimeouts = [];
+      animRunning = false;
+      if (btnPauseAnim) btnPauseAnim.textContent = "Pause";
+    }
+
+    function startStateAnim(resetFirst=false) {
+      if (!valHP) return; // slide might not exist
+      stopStateAnim();
+      animRunning = true;
+
+      if (resetFirst) applyState(steps[0]);
+
+      steps.forEach((s) => {
+        const to = setTimeout(() => {
+          if (!animRunning) return;
+          applyState(s);
+        }, s.t);
+        animTimeouts.push(to);
+      });
+
+      // loop softly after finish
+      const loopTo = setTimeout(() => {
+        if (!animRunning) return;
+        startStateAnim(true);
+      }, steps[steps.length - 1].t + 1200);
+      animTimeouts.push(loopTo);
+
+      if (btnPauseAnim) btnPauseAnim.textContent = "Pause";
+    }
+
+    btnReplayAnim?.addEventListener("click", () => startStateAnim(true));
+    btnPauseAnim?.addEventListener("click", () => {
+      if (!animRunning) {
+        startStateAnim(false);
+        btnPauseAnim.textContent = "Pause";
+      } else {
+        stopStateAnim();
+        btnPauseAnim.textContent = "Resume";
+      }
+    });
+
+    renderSlides();
+    setTimerUI();
+  </script>
+</body>
+</html>
