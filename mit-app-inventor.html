@@ -1,0 +1,932 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Materi: Library App (MIT App Inventor)</title>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Quicksand (bold) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@700&display=swap" rel="stylesheet">
+
+  <style>
+    :root { color-scheme: dark; }
+    body { font-family: "Quicksand", system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; }
+    .slide { display:none; }
+    .slide.active { display:block; }
+    pre { white-space: pre-wrap; word-break: break-word; }
+    .glass { background: rgba(2,6,23,.55); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+    .bgfx {
+      background-image:
+        radial-gradient(circle at 18% 10%, rgba(99,102,241,.22), transparent 45%),
+        radial-gradient(circle at 80% 0%, rgba(34,197,94,.12), transparent 40%),
+        radial-gradient(circle at 30% 92%, rgba(236,72,153,.16), transparent 45%),
+        linear-gradient(to bottom, rgba(2,6,23,1), rgba(2,6,23,.96));
+    }
+    .noise:before{
+      content:"";
+      position:fixed; inset:0;
+      pointer-events:none;
+      background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='.08'/%3E%3C/svg%3E");
+      mix-blend-mode: overlay;
+      opacity:.35;
+    }
+
+    /* Chat bubbles */
+    .chat { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace; }
+    .bubble { border:1px solid rgba(148,163,184,.25); background:rgba(2,6,23,.55); }
+    .bubble.user { border-color: rgba(99,102,241,.35); background: rgba(99,102,241,.10); }
+    .bubble.sys { border-color: rgba(34,197,94,.25); background: rgba(34,197,94,.08); }
+
+    /* State animation */
+    @keyframes pop {
+      0% { transform: scale(1); }
+      35% { transform: scale(1.06); }
+      100% { transform: scale(1); }
+    }
+    .pulse-pop { animation: pop .35s ease; }
+
+    @media print {
+      .slide { display:block !important; page-break-after: always; }
+      .no-print { display:none !important; }
+      body { background:white !important; }
+    }
+  </style>
+</head>
+
+<body class="noise bgfx text-slate-100 min-h-screen">
+  <!-- Minimal nav -->
+  <header class="no-print sticky top-0 z-40 border-b border-slate-800/70 glass">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="h-10 w-10 rounded-2xl bg-slate-900/60 border border-slate-700/70 grid place-items-center shadow">
+          <span class="text-lg">📚</span>
+        </div>
+        <div class="leading-tight">
+          <div class="text-xs text-slate-300 tracking-wide">Materi untuk audience</div>
+          <div class="font-extrabold text-base md:text-lg">Library App (MIT App Inventor)</div>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="btnPrev" class="px-3 py-2 rounded-2xl bg-slate-900/50 hover:bg-slate-800/70 border border-slate-700/70 text-sm shadow">←</button>
+        <button id="btnNext" class="px-3 py-2 rounded-2xl bg-indigo-600/90 hover:bg-indigo-500 border border-indigo-400/40 text-sm font-extrabold shadow">→</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Timer HUD (subtle) -->
+  <div class="no-print fixed right-4 bottom-4 z-50 w-[270px] max-w-[92vw]">
+    <div class="rounded-3xl border border-slate-800/70 glass shadow-2xl overflow-hidden">
+      <div class="px-4 pt-4 pb-3 flex items-center justify-between gap-3">
+        <div>
+          <div class="text-[11px] text-slate-300 tracking-wide">⏱ 20 MENIT</div>
+          <div class="flex items-end gap-2">
+            <div id="timerText" class="text-3xl font-extrabold">20:00</div>
+            <div id="timerState" class="text-[11px] text-slate-400 pb-1">ready</div>
+          </div>
+        </div>
+        <div class="text-right">
+          <div class="text-[11px] text-slate-300 tracking-wide">SLIDE</div>
+          <div id="counter" class="text-sm font-extrabold">1 / 1</div>
+        </div>
+      </div>
+      <div class="px-4 pb-4">
+        <div class="h-2 rounded-full bg-slate-900/70 border border-slate-700/60 overflow-hidden">
+          <div id="progress" class="h-full w-0 bg-indigo-500/90"></div>
+        </div>
+        <div class="mt-3 flex gap-2">
+          <button id="btnStartPause" class="flex-1 px-3 py-2 rounded-2xl bg-emerald-500/90 hover:bg-emerald-500 border border-emerald-300/30 text-sm font-extrabold shadow">
+            Start
+          </button>
+          <button id="btnReset" class="px-3 py-2 rounded-2xl bg-slate-900/60 hover:bg-slate-800/70 border border-slate-700/70 text-sm font-extrabold shadow">
+            Reset
+          </button>
+          <button id="btnHide" class="px-3 py-2 rounded-2xl bg-slate-900/60 hover:bg-slate-800/70 border border-slate-700/70 text-sm font-extrabold shadow">
+            Hide
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <main class="max-w-6xl mx-auto px-4 py-8">
+    <!-- Slide 1 -->
+    <section class="slide active">
+      <div class="rounded-[2rem] border border-slate-800/70 glass p-10 shadow-2xl">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-900/60 border border-slate-700/60 text-slate-200 text-xs font-extrabold tracking-wide">
+          Belajar “data yang nempel”
+        </div>
+
+        <h1 class="mt-5 text-4xl md:text-6xl font-extrabold leading-tight">
+          Dari Input → <span class="text-indigo-300">ListView</span> → <span class="text-emerald-200">TinyDB</span>
+        </h1>
+
+        <p class="mt-4 text-lg text-slate-300 max-w-3xl font-bold">
+          Kita bikin aplikasi library sederhana: <span class="text-slate-100">tambah judul buku</span>, tampil di list, dan data tetap ada walau aplikasi ditutup.
+        </p>
+
+        <div class="mt-8 grid md:grid-cols-3 gap-4">
+          <div class="rounded-3xl border border-slate-800/70 bg-slate-950/40 p-5">
+            <div class="text-slate-300 text-xs tracking-wide">Yang kamu latih</div>
+            <div class="text-xl font-extrabold mt-1">List</div>
+            <p class="mt-2 text-slate-300 font-bold text-sm">kumpulan judul buku</p>
+          </div>
+          <div class="rounded-3xl border border-slate-800/70 bg-slate-950/40 p-5">
+            <div class="text-slate-300 text-xs tracking-wide">Yang kamu latih</div>
+            <div class="text-xl font-extrabold mt-1">Persist</div>
+            <p class="mt-2 text-slate-300 font-bold text-sm">TinyDB simpan data</p>
+          </div>
+          <div class="rounded-3xl border border-slate-800/70 bg-slate-950/40 p-5">
+            <div class="text-slate-300 text-xs tracking-wide">Yang kamu latih</div>
+            <div class="text-xl font-extrabold mt-1">Flow</div>
+            <p class="mt-2 text-slate-300 font-bold text-sm">if/else buat “stop”</p>
+          </div>
+        </div>
+
+        <div class="mt-8 rounded-3xl border border-indigo-500/25 bg-indigo-500/10 p-6">
+          <p class="font-extrabold">Intinya:</p>
+          <p class="mt-2 text-slate-200 font-bold">
+            Aplikasi data = <span class="text-indigo-200 font-extrabold">LOAD</span> (ambil)
+            + <span class="text-indigo-200 font-extrabold">UPDATE</span> (ubah list)
+            + <span class="text-indigo-200 font-extrabold">SAVE</span> (simpan)
+            + <span class="text-indigo-200 font-extrabold">REFRESH</span> (tampilkan).
+          </p>
+        </div>
+
+        <div class="mt-8 rounded-3xl border border-slate-800/70 bg-slate-950/40 p-6">
+          <p class="font-extrabold">Pertanyaan:</p>
+          <p class="mt-2 text-slate-200 font-bold">
+            Kalau aplikasi ditutup, judul buku harus hilang atau tetap ada? Kenapa?
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Slide 2 -->
+    <section class="slide">
+      <div class="rounded-[2rem] border border-slate-800/70 glass p-10 shadow-2xl">
+        <h2 class="text-3xl md:text-4xl font-extrabold">Komponen yang Dipakai</h2>
+        <p class="mt-3 text-slate-300 font-bold">Biar kelihatan “app beneran”, kita pisah: input, tampilan, dan penyimpanan.</p>
+
+        <div class="mt-6 grid md:grid-cols-2 gap-6">
+          <div class="rounded-3xl border border-slate-800/70 bg-slate-950/40 p-6">
+            <div class="text-slate-300 text-xs tracking-wide mb-3">UI</div>
+            <ul class="space-y-2 text-slate-200 font-extrabold">
+              <li>• TextBoxBuku (input judul)</li>
+              <li>• ButtonCreate (tambah)</li>
+              <li>• ListViewBuku (nampilin list)</li>
+              <li>• ButtonDelete (reset data)</li>
+              <li>• NotifierBuku (alert + konfirmasi)</li>
+            </ul>
+          </div>
+
+          <div class="rounded-3xl border border-slate-800/70 bg-slate-950/40 p-6">
+            <div class="text-slate-300 text-xs tracking-wide mb-3">Storage</div>
+            <ul class="space-y-2 text-slate-200 font-extrabold">
+              <li>• TinyDB (di blok kamu namanya DatabaseBuku)</li>
+              <li>• Tag: NamaTag (mis. "Buku")</li>
+              <li>• Value: ListBuku (list of text)</li>
+            </ul>
+
+            <div class="mt-5 rounded-3xl border border-indigo-500/25 bg-indigo-500/10 p-5">
+              <p class="font-extrabold">Catatan:</p>
+              <p class="mt-2 text-slate-200 font-bold">
+                ListView itu cuma “layar”. Data aslinya ada di <span class="text-indigo-200">global list</span> dan <span class="text-emerald-200">TinyDB</span>.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div class="mt-8 rounded-3xl border border-slate-800/70 bg-slate-950/40 p-6">
+          <p class="font-extrabold">Pertanyaan:</p>
+          <p class="mt-2 text-slate-200 font-bold">
+            Kalau ListView kosong tapi TinyDB berisi, yang salah bagian mana?
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Slide 3 -->
+    <section class="slide">
+      <div class="rounded-[2rem] border border-slate-800/70 glass p-10 shadow-2xl">
+        <h2 class="text-3xl md:text-4xl font-extrabold">Konsep 1: List = Kumpulan Judul</h2>
+        <p class="mt-3 text-slate-300 font-bold">Karena cuma judul, kita pakai list sederhana (list of text).</p>
+
+        <div class="mt-6 grid md:grid-cols-2 gap-6">
+          <div class="rounded-3xl border border-slate-800/70 bg-slate-950 p-6">
+            <div class="text-slate-300 text-xs tracking-wide mb-2">Contoh isi list</div>
+            <pre class="text-sm leading-relaxed font-mono text-slate-100"><code>ListBuku = ["Bumi", "Hujan", "Atomic Habits"]</code></pre>
+          </div>
+
+          <div class="rounded-3xl border border-slate-800/70 bg-slate-950/40 p-6">
+            <div class="text-slate-300 text-xs tracking-wide mb-3">Operasi penting</div>
+            <ul class="space-y-2 text-slate-200 font-extrabold">
+              <li>• add item → nambah judul</li>
+              <li>• is in list? → cek duplikat</li>
+              <li>• empty list → reset</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="mt-8 rounded-3xl border border-indigo-500/25 bg-indigo-500/10 p-6">
+          <p class="font-extrabold">Pertanyaan:</p>
+          <p class="mt-2 text-slate-200 font-bold">
+            Kenapa cek duplikat itu penting kalau aplikasi dipakai banyak orang?
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Slide 4 -->
+    <section class="slide">
+      <div class="rounded-[2rem] border border-slate-800/70 glass p-10 shadow-2xl">
+        <h2 class="text-3xl md:text-4xl font-extrabold">Konsep 2: TinyDB = Data Nempel</h2>
+        <p class="mt-3 text-slate-300 font-bold">TinyDB nyimpen data sebagai <span class="text-slate-100">Tag → Value</span>.</p>
+
+        <div class="mt-6 grid md:grid-cols-2 gap-6">
+          <div class="rounded-3xl border border-slate-800/70 bg-slate-950 p-6">
+            <div class="text-slate-300 text-xs tracking-wide mb-2">Gambaran</div>
+            <pre class="text-sm leading-relaxed font-mono text-slate-100"><code>Tag: "Buku"
+Value: ["Bumi", "Hujan", "Atomic Habits"]</code></pre>
+          </div>
+
+          <div class="rounded-3xl border border-slate-800/70 bg-slate-950/40 p-6">
+            <div class="text-slate-300 text-xs tracking-wide mb-3">Dua blok wajib</div>
+            <ul class="space-y-2 text-slate-200 font-extrabold">
+              <li>• GetValue(tag, default) → ambil saat start</li>
+              <li>• StoreValue(tag, value) → simpan setiap berubah</li>
+            </ul>
+            <div class="mt-5 rounded-3xl border border-emerald-500/25 bg-emerald-500/10 p-5">
+              <p class="font-extrabold">Rule:</p>
+              <p class="mt-2 text-slate-200 font-bold">
+                Habis <span class="text-emerald-200">add/reset</span> → selalu <span class="text-emerald-200">StoreValue</span>.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div class="mt-8 rounded-3xl border border-slate-800/70 bg-slate-950/40 p-6">
+          <p class="font-extrabold">Pertanyaan:</p>
+          <p class="mt-2 text-slate-200 font-bold">
+            Kenapa default-nya harus <span class="font-mono bg-slate-900/70 px-2 py-1 rounded">empty list</span> kalau tag belum ada?
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Slide 5 -->
+    <section class="slide">
+      <div class="rounded-[2rem] border border-slate-800/70 glass p-10 shadow-2xl">
+        <h2 class="text-3xl md:text-4xl font-extrabold">Flow 1: Saat Screen Library Dibuka</h2>
+        <p class="mt-3 text-slate-300 font-bold">Tujuannya: begitu masuk, list langsung tampil dari TinyDB.</p>
+
+        <div class="mt-6 grid md:grid-cols-2 gap-6">
+          <div class="rounded-3xl border border-slate-800/70 bg-slate-950 p-6">
+            <div class="text-slate-300 text-xs tracking-wide mb-2">Pseudo-block (Initialize)</div>
+            <pre class="text-sm leading-relaxed font-mono text-slate-100"><code>when Library.Initialize
+  set ListBuku = TinyDB.GetValue(tag=NamaTag, default=empty list)
+  set ListViewBuku.Elements = ListBuku</code></pre>
+          </div>
+          <div class="rounded-3xl border border-slate-800/70 bg-slate-950/40 p-6">
+            <div class="text-slate-300 text-xs tracking-wide mb-3">Kenapa urutannya gitu?</div>
+            <ul class="space-y-2 text-slate-200 font-extrabold">
+              <li>• ListView harus ngikut data terbaru</li>
+              <li>• Kalau langsung set list kosong → tampil kosong terus</li>
+              <li>• GetValue bikin “load data lama”</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="mt-8 rounded-3xl border border-indigo-500/25 bg-indigo-500/10 p-6">
+          <p class="font-extrabold">Pertanyaan:</p>
+          <p class="mt-2 text-slate-200 font-bold">
+            Kalau tag salah tulis (mis. "Buku" vs "buku"), dampaknya apa?
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Slide 6 -->
+    <section class="slide">
+      <div class="rounded-[2rem] border border-slate-800/70 glass p-10 shadow-2xl">
+        <h2 class="text-3xl md:text-4xl font-extrabold">Flow 2: Tambah Buku (Validasi = “Stop”)</h2>
+        <p class="mt-3 text-slate-300 font-bold">Di App Inventor, “stop” dibuat dengan IF–ELSE: aksi lanjut taruh di ELSE.</p>
+
+        <div class="mt-6 grid md:grid-cols-2 gap-6">
+          <div class="rounded-3xl border border-slate-800/70 bg-slate-950 p-6">
+            <div class="text-slate-300 text-xs tracking-wide mb-2">Pseudo-block (ButtonCreate)</div>
+            <pre class="text-sm leading-relaxed font-mono text-slate-100"><code>title = trim(TextBoxBuku.Text)
+
+if title = ""
+  alert("Judulnya harus diisi!")
+else if is in list?(title, ListBuku)
+  alert("Judul sudah ada!")
+else
+  add items to list(ListBuku, title)
+  TinyDB.StoreValue(tag=NamaTag, value=ListBuku)
+  ListViewBuku.Elements = ListBuku
+  TextBoxBuku.Text = ""
+  alert("Buku ditambah!")</code></pre>
+          </div>
+
+          <div class="rounded-3xl border border-slate-800/70 bg-slate-950/40 p-6">
+            <div class="text-slate-300 text-xs tracking-wide mb-3">Yang harus kamu notice</div>
+            <ul class="space-y-3 text-slate-200 font-extrabold">
+              <li>✅ Trim dulu biar input rapi (hapus spasi pinggir)</li>
+              <li>✅ Cek kosong dulu (paling cepat)</li>
+              <li>✅ Cek duplikat sebelum add</li>
+              <li>✅ Setelah add → StoreValue → refresh ListView</li>
+            </ul>
+
+            <div class="mt-6 rounded-3xl border border-emerald-500/25 bg-emerald-500/10 p-6">
+              <p class="font-extrabold">Rule kecil tapi penting:</p>
+              <p class="mt-2 text-slate-200 font-bold">
+                Kalau kamu lupa refresh ListView, user bakal mikir “kok nggak nambah?”
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div class="mt-8 rounded-3xl border border-slate-800/70 bg-slate-950/40 p-6">
+          <p class="font-extrabold">Pertanyaan:</p>
+          <p class="mt-2 text-slate-200 font-bold">
+            Kalau urutan StoreValue dan set ListView dibalik, masih aman nggak? Kenapa?
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Slide 7 -->
+    <section class="slide">
+      <div class="rounded-[2rem] border border-slate-800/70 glass p-10 shadow-2xl">
+        <h2 class="text-3xl md:text-4xl font-extrabold">Flow 3: Reset Data (Kosongin Semua)</h2>
+        <p class="mt-3 text-slate-300 font-bold">Reset harus pakai konfirmasi biar aman.</p>
+
+        <div class="mt-6 grid md:grid-cols-2 gap-6">
+          <div class="rounded-3xl border border-slate-800/70 bg-slate-950 p-6">
+            <div class="text-slate-300 text-xs tracking-wide mb-2">Pseudo-block (ButtonDelete + Notifier)</div>
+            <pre class="text-sm leading-relaxed font-mono text-slate-100"><code>when ButtonDelete.Click
+  ShowChooseDialog("Yakin reset?", "Konfirmasi", "Yakin", "Batal", true)
+
+when Notifier.AfterChoosing(choice)
+  if choice = "Yakin"
+    set ListBuku = empty list
+    TinyDB.ClearTag(NamaTag)   // atau StoreValue(tag, empty list)
+    set ListViewBuku.Elements = ListBuku
+    set TextBoxBuku.Text = ""
+    alert("Data direset!")</code></pre>
+          </div>
+
+          <div class="rounded-3xl border border-slate-800/70 bg-slate-950/40 p-6">
+            <div class="text-slate-300 text-xs tracking-wide mb-3">Yang wajib ke-reset</div>
+            <div class="grid grid-cols-1 gap-3">
+              <div class="rounded-3xl border border-slate-800/70 bg-slate-950/50 p-5">
+                <div class="text-slate-400 text-xs">1) Data di memori</div>
+                <div class="mt-1 text-slate-100 font-extrabold">global ListBuku = []</div>
+              </div>
+              <div class="rounded-3xl border border-slate-800/70 bg-slate-950/50 p-5">
+                <div class="text-slate-400 text-xs">2) Data permanen</div>
+                <div class="mt-1 text-slate-100 font-extrabold">TinyDB tag dihapus/ditimpa</div>
+              </div>
+              <div class="rounded-3xl border border-slate-800/70 bg-slate-950/50 p-5">
+                <div class="text-slate-400 text-xs">3) Tampilan</div>
+                <div class="mt-1 text-slate-100 font-extrabold">ListView.Elements di-update</div>
+              </div>
+            </div>
+
+            <div class="mt-6 rounded-3xl border border-indigo-500/25 bg-indigo-500/10 p-6">
+              <p class="font-extrabold">Pertanyaan:</p>
+              <p class="mt-2 text-slate-200 font-bold">
+                Kenapa reset tanpa konfirmasi itu berbahaya?
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Slide 8 (Chat log run) -->
+    <section class="slide">
+      <div class="rounded-[2rem] border border-slate-800/70 glass p-10 shadow-2xl">
+        <h2 class="text-3xl md:text-4xl font-extrabold">Contoh 1 Run (Seperti Chat Log)</h2>
+        <p class="mt-3 text-slate-300 font-bold">Simulasi pemakai + apa yang terjadi di dalam list & TinyDB.</p>
+
+        <div class="mt-6 grid md:grid-cols-2 gap-6">
+          <div class="rounded-3xl border border-slate-800/70 bg-slate-950/40 p-6">
+            <div class="text-slate-300 text-xs tracking-wide mb-3">Chat log</div>
+
+            <div class="space-y-3 chat text-sm">
+              <div class="bubble sys rounded-2xl p-3">
+                <div class="text-slate-200">Library dibuka.</div>
+                <div class="text-slate-400 mt-1">GetValue("Buku") → ["Bumi"]</div>
+              </div>
+
+              <div class="bubble sys rounded-2xl p-3">
+                <div class="text-slate-200">ListView menampilkan:</div>
+                <div class="text-slate-400 mt-1">Bumi</div>
+              </div>
+
+              <div class="bubble user rounded-2xl p-3 text-right">
+                <div class="text-indigo-200">Input judul: "Hujan"</div>
+                <div class="text-indigo-200">Klik Create</div>
+              </div>
+
+              <div class="bubble sys rounded-2xl p-3">
+                <div class="text-slate-200">Validasi:</div>
+                <div class="text-slate-400 mt-1">kosong? no • duplikat? no</div>
+              </div>
+
+              <div class="bubble sys rounded-2xl p-3">
+                <div class="text-slate-200">Update data:</div>
+                <div class="text-slate-400 mt-1">ListBuku jadi ["Bumi","Hujan"]</div>
+                <div class="text-slate-400">StoreValue("Buku", ["Bumi","Hujan"])</div>
+              </div>
+
+              <div class="bubble user rounded-2xl p-3 text-right">
+                <div class="text-indigo-200">Klik Delete</div>
+                <div class="text-indigo-200">Pilih: "Yakin"</div>
+              </div>
+
+              <div class="bubble sys rounded-2xl p-3">
+                <div class="text-slate-200">Reset:</div>
+                <div class="text-slate-400 mt-1">ListBuku = []</div>
+                <div class="text-slate-400">ClearTag("Buku") / StoreValue empty list</div>
+                <div class="text-slate-400">ListView jadi kosong</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="rounded-3xl border border-slate-800/70 bg-slate-950/40 p-6">
+            <div class="text-slate-300 text-xs tracking-wide mb-3">Yang harus kamu bisa jelasin</div>
+            <ul class="space-y-3 text-slate-200 font-extrabold">
+              <li>✅ Kenapa add harus diikuti StoreValue</li>
+              <li>✅ Kenapa ListView harus refresh</li>
+              <li>✅ Kenapa reset perlu 3 langkah (memori + DB + UI)</li>
+            </ul>
+
+            <div class="mt-6 rounded-3xl border border-emerald-500/25 bg-emerald-500/10 p-6">
+              <p class="font-extrabold">Kalimat kunci:</p>
+              <p class="mt-2 text-slate-200 font-bold">
+                “Yang tampil di layar harus sama dengan yang tersimpan.”
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Slide 9 (State berubah diagram) -->
+    <section class="slide" id="slideStateAnim">
+      <div class="rounded-[2rem] border border-slate-800/70 glass p-10 shadow-2xl">
+        <div class="flex flex-col md:flex-row md:items-end md:justify-between gap-4">
+          <div>
+            <h2 class="text-3xl md:text-4xl font-extrabold">Diagram: Data Berubah (List + TinyDB)</h2>
+            <p class="mt-3 text-slate-300 font-bold">
+              Lihat perubahan “sebelum → sesudah” saat add dan reset.
+            </p>
+          </div>
+          <div class="no-print flex gap-2">
+            <button id="btnReplayAnim" class="px-4 py-2 rounded-2xl bg-indigo-600/90 hover:bg-indigo-500 border border-indigo-400/40 text-sm font-extrabold shadow">
+              Replay
+            </button>
+            <button id="btnPauseAnim" class="px-4 py-2 rounded-2xl bg-slate-900/60 hover:bg-slate-800/70 border border-slate-700/70 text-sm font-extrabold shadow">
+              Pause
+            </button>
+          </div>
+        </div>
+
+        <div class="mt-8 grid lg:grid-cols-3 gap-6">
+          <!-- State cards -->
+          <div class="rounded-3xl border border-slate-800/70 bg-slate-950/40 p-6">
+            <div class="text-slate-300 text-xs tracking-wide mb-4">STATE (LIVE)</div>
+
+            <div class="grid grid-cols-1 gap-3">
+              <div id="cardList" class="rounded-2xl border border-slate-800/70 bg-slate-950/50 p-4">
+                <div class="text-xs text-slate-400">ListBuku (memori)</div>
+                <div id="valList" class="text-lg font-extrabold mt-1">["Bumi"]</div>
+                <div id="deltaList" class="text-xs mt-2 text-slate-400">—</div>
+              </div>
+
+              <div id="cardDB" class="rounded-2xl border border-slate-800/70 bg-slate-950/50 p-4">
+                <div class="text-xs text-slate-400">TinyDB (tag "Buku")</div>
+                <div id="valDB" class="text-lg font-extrabold mt-1">["Bumi"]</div>
+                <div id="deltaDB" class="text-xs mt-2 text-slate-400">—</div>
+              </div>
+
+              <div id="cardUI" class="rounded-2xl border border-slate-800/70 bg-slate-950/50 p-4">
+                <div class="text-xs text-slate-400">ListView.Elements (UI)</div>
+                <div id="valUI" class="text-lg font-extrabold mt-1">["Bumi"]</div>
+                <div id="deltaUI" class="text-xs mt-2 text-slate-400">—</div>
+              </div>
+            </div>
+
+            <div class="mt-5 rounded-3xl border border-emerald-500/25 bg-emerald-500/10 p-5">
+              <p class="font-extrabold">Yang kamu amati:</p>
+              <p class="mt-2 text-slate-200 font-bold">
+                Add/reset itu harus “sync” ke 3 tempat.
+              </p>
+            </div>
+          </div>
+
+          <!-- Timeline -->
+          <div class="rounded-3xl border border-slate-800/70 bg-slate-950/40 p-6 lg:col-span-2">
+            <div class="text-slate-300 text-xs tracking-wide mb-4">URUTAN KEJADIAN (AUTO)</div>
+
+            <div class="space-y-3">
+              <div id="step1" class="rounded-3xl border border-slate-800/70 bg-slate-950/50 p-5">
+                <div class="flex items-center justify-between">
+                  <div class="font-extrabold">Step 1</div>
+                  <div class="text-xs text-slate-400">LOAD</div>
+                </div>
+                <p class="mt-2 text-slate-300 font-bold">GetValue("Buku") → ListBuku = ["Bumi"]</p>
+              </div>
+
+              <div id="step2" class="rounded-3xl border border-slate-800/70 bg-slate-950/50 p-5">
+                <div class="flex items-center justify-between">
+                  <div class="font-extrabold">Step 2</div>
+                  <div class="text-xs text-slate-400">ADD</div>
+                </div>
+                <p class="mt-2 text-slate-300 font-bold">Tambah "Hujan" → ListBuku = ["Bumi","Hujan"]</p>
+              </div>
+
+              <div id="step3" class="rounded-3xl border border-slate-800/70 bg-slate-950/50 p-5">
+                <div class="flex items-center justify-between">
+                  <div class="font-extrabold">Step 3</div>
+                  <div class="text-xs text-slate-400">SAVE</div>
+                </div>
+                <p class="mt-2 text-slate-300 font-bold">StoreValue("Buku", ["Bumi","Hujan"])</p>
+              </div>
+
+              <div id="step4" class="rounded-3xl border border-slate-800/70 bg-slate-950/50 p-5">
+                <div class="flex items-center justify-between">
+                  <div class="font-extrabold">Step 4</div>
+                  <div class="text-xs text-slate-400">REFRESH</div>
+                </div>
+                <p class="mt-2 text-slate-300 font-bold">ListView.Elements = ["Bumi","Hujan"]</p>
+              </div>
+
+              <div id="step5" class="rounded-3xl border border-slate-800/70 bg-slate-950/50 p-5">
+                <div class="flex items-center justify-between">
+                  <div class="font-extrabold">Step 5</div>
+                  <div class="text-xs text-slate-400">RESET</div>
+                </div>
+                <p class="mt-2 text-slate-300 font-bold">ListBuku = [] → TinyDB kosong → UI kosong</p>
+              </div>
+            </div>
+
+            <div class="mt-6 rounded-3xl border border-indigo-500/25 bg-indigo-500/10 p-6">
+              <p class="font-extrabold">Kesimpulan:</p>
+              <p class="mt-2 text-slate-200 font-bold">
+                Kalau 1 dari 3 (memori/DB/UI) nggak ke-update, aplikasi terasa “bug”.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Slide 10 (Full blocks as copy text) -->
+    <section class="slide">
+      <div class="rounded-[2rem] border border-slate-800/70 glass p-10 shadow-2xl">
+        <div class="flex flex-col md:flex-row md:items-end md:justify-between gap-4">
+          <div>
+            <h2 class="text-3xl md:text-4xl font-extrabold">Ringkasan Blok Inti (Copy)</h2>
+            <p class="mt-3 text-slate-300 font-bold">Ini “template” yang bisa kamu pakai untuk banyak aplikasi data.</p>
+          </div>
+          <div class="no-print flex gap-2">
+            <button id="btnCopyCode" class="px-4 py-2 rounded-2xl bg-indigo-600/90 hover:bg-indigo-500 border border-indigo-400/40 text-sm font-extrabold shadow">
+              Copy
+            </button>
+            <button id="btnSelectCode" class="px-4 py-2 rounded-2xl bg-slate-900/60 hover:bg-slate-800/70 border border-slate-700/70 text-sm font-extrabold shadow">
+              Select
+            </button>
+          </div>
+        </div>
+
+        <div class="mt-6 rounded-3xl border border-slate-800/70 bg-slate-950 p-6">
+          <pre id="fullSource" class="text-xs md:text-sm leading-relaxed font-mono text-slate-100"><code>// ========== GLOBAL ==========
+initialize global NamaTag to "Buku"
+initialize global ListBuku to create empty list
+
+// ========== LOAD ==========
+when Library.Initialize
+  set global ListBuku to call TinyDB.GetValue
+      tag = get global NamaTag
+      valueIfTagNotThere = create empty list
+  set ListViewBuku.Elements to get global ListBuku
+
+// ========== ADD ==========
+when ButtonCreate.Click
+  initialize local title to trim(TextBoxBuku.Text)
+
+  if get title = ""
+    call NotifierBuku.ShowAlert("Judulnya harus diisi ya!")
+  else if is in list? thing=get title list=get global ListBuku
+    call NotifierBuku.ShowAlert("Judul udah ada nih!")
+  else
+    add items to list list=get global ListBuku item=get title
+    call TinyDB.StoreValue tag=get global NamaTag valueToStore=get global ListBuku
+    set ListViewBuku.Elements to get global ListBuku
+    set TextBoxBuku.Text to ""
+    call NotifierBuku.ShowAlert("Buku ditambah ✓")
+
+// ========== RESET ==========
+when ButtonDelete.Click
+  call NotifierBuku.ShowChooseDialog
+    message="Yakin reset?"
+    title="Konfirmasi"
+    button1Text="Yakin"
+    button2Text="Batal"
+    cancelable=true
+
+when NotifierBuku.AfterChoosing(choice)
+  if get choice = "Yakin"
+    set global ListBuku to create empty list
+    call TinyDB.ClearTag tag=get global NamaTag   // atau StoreValue empty list
+    set ListViewBuku.Elements to get global ListBuku
+    set TextBoxBuku.Text to ""
+    call NotifierBuku.ShowAlert("Data direset!")</code></pre>
+        </div>
+
+        <div class="mt-6 rounded-3xl border border-emerald-500/25 bg-emerald-500/10 p-6">
+          <p class="font-extrabold">Challenge cepat:</p>
+          <p class="mt-2 text-slate-200 font-bold">
+            Tambahkan fitur Search (FilterBar) atau Sort A–Z sebelum set ListView.Elements.
+          </p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // ---------------- Slides ----------------
+    const slides = Array.from(document.querySelectorAll(".slide"));
+    const counter = document.getElementById("counter");
+    const btnPrev = document.getElementById("btnPrev");
+    const btnNext = document.getElementById("btnNext");
+
+    let idx = 0;
+
+    function renderSlides() {
+      slides.forEach((s, i) => s.classList.toggle("active", i === idx));
+      counter.textContent = `${idx + 1} / ${slides.length}`;
+      history.replaceState(null, "", `#${idx + 1}`);
+      document.title = `(${idx + 1}/${slides.length}) Materi: Library App (MIT App Inventor)`;
+
+      const current = slides[idx];
+      if (current && current.id === "slideStateAnim") {
+        startStateAnim(true);
+      } else {
+        stopStateAnim();
+      }
+    }
+
+    function clamp(n, lo, hi) { return Math.max(lo, Math.min(hi, n)); }
+    function go(n) { idx = clamp(n, 0, slides.length - 1); renderSlides(); }
+    function next() { go(idx + 1); }
+    function prev() { go(idx - 1); }
+
+    btnNext?.addEventListener("click", next);
+    btnPrev?.addEventListener("click", prev);
+
+    const h = (location.hash || "").replace("#", "");
+    const hn = parseInt(h, 10);
+    if (!isNaN(hn) && hn >= 1 && hn <= slides.length) idx = hn - 1;
+
+    window.addEventListener("keydown", (e) => {
+      const k = e.key.toLowerCase();
+      if (k === "arrowright" || k === " " || k === "pagedown") { e.preventDefault(); next(); }
+      if (k === "arrowleft" || k === "pageup") { e.preventDefault(); prev(); }
+      if (k === "home") { e.preventDefault(); go(0); }
+      if (k === "end") { e.preventDefault(); go(slides.length - 1); }
+      if (k === "p") { e.preventDefault(); window.print(); }
+      if (k === "t") { e.preventDefault(); toggleTimer(); }
+      if (k === "r") { e.preventDefault(); resetTimer(); }
+    });
+
+    // ---------------- Timer (20 minutes) ----------------
+    const TOTAL_SECONDS = 20 * 60;
+    let remaining = TOTAL_SECONDS;
+    let running = false;
+    let raf = null;
+    let lastTick = null;
+
+    const timerText = document.getElementById("timerText");
+    const timerState = document.getElementById("timerState");
+    const progress = document.getElementById("progress");
+    const btnStartPause = document.getElementById("btnStartPause");
+    const btnReset = document.getElementById("btnReset");
+    const btnHide = document.getElementById("btnHide");
+
+    function fmt(sec) {
+      sec = Math.max(0, Math.floor(sec));
+      const m = Math.floor(sec / 60);
+      const s = sec % 60;
+      return String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0");
+    }
+
+    function setTimerUI() {
+      timerText.textContent = fmt(remaining);
+      const done = (TOTAL_SECONDS - remaining) / TOTAL_SECONDS;
+      progress.style.width = `${Math.min(100, Math.max(0, done * 100))}%`;
+      if (!running && remaining === TOTAL_SECONDS) timerState.textContent = "ready";
+      else if (running) timerState.textContent = "running";
+      else timerState.textContent = "paused";
+      if (remaining <= 0) timerState.textContent = "done";
+    }
+
+    function tick(ts) {
+      if (!running) return;
+      if (lastTick == null) lastTick = ts;
+      const delta = (ts - lastTick) / 1000;
+      lastTick = ts;
+
+      remaining -= delta;
+      if (remaining <= 0) {
+        remaining = 0;
+        running = false;
+      }
+      setTimerUI();
+      if (running) raf = requestAnimationFrame(tick);
+      else raf = null;
+    }
+
+    function start() {
+      if (remaining <= 0) remaining = TOTAL_SECONDS;
+      running = true;
+      lastTick = null;
+      btnStartPause.textContent = "Pause";
+      btnStartPause.classList.remove("bg-emerald-500/90","hover:bg-emerald-500");
+      btnStartPause.classList.add("bg-amber-500/90","hover:bg-amber-500");
+      setTimerUI();
+      raf = requestAnimationFrame(tick);
+    }
+
+    function pause() {
+      running = false;
+      lastTick = null;
+      btnStartPause.textContent = "Start";
+      btnStartPause.classList.remove("bg-amber-500/90","hover:bg-amber-500");
+      btnStartPause.classList.add("bg-emerald-500/90","hover:bg-emerald-500");
+      setTimerUI();
+      if (raf) cancelAnimationFrame(raf);
+      raf = null;
+    }
+
+    function toggleTimer() { running ? pause() : start(); }
+    function resetTimer() { pause(); remaining = TOTAL_SECONDS; setTimerUI(); }
+
+    btnStartPause?.addEventListener("click", toggleTimer);
+    btnReset?.addEventListener("click", resetTimer);
+    btnHide?.addEventListener("click", () => {
+      const hud = document.querySelector(".no-print.fixed.right-4.bottom-4");
+      if (!hud) return;
+      hud.classList.toggle("opacity-0");
+      hud.classList.toggle("pointer-events-none");
+    });
+
+    // ---------------- Copy blocks text ----------------
+    const btnCopyCode = document.getElementById("btnCopyCode");
+    const btnSelectCode = document.getElementById("btnSelectCode");
+    const fullSource = document.getElementById("fullSource");
+
+    btnCopyCode?.addEventListener("click", async () => {
+      try {
+        const text = fullSource.innerText;
+        await navigator.clipboard.writeText(text);
+        btnCopyCode.textContent = "Copied ✓";
+        setTimeout(() => btnCopyCode.textContent = "Copy", 1200);
+      } catch {
+        alert("Gagal copy. Coba manual block lalu copy.");
+      }
+    });
+
+    btnSelectCode?.addEventListener("click", () => {
+      const range = document.createRange();
+      range.selectNodeContents(fullSource);
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+    });
+
+    // ---------------- State animation (3 cards) ----------------
+    const btnReplayAnim = document.getElementById("btnReplayAnim");
+    const btnPauseAnim = document.getElementById("btnPauseAnim");
+
+    const valList = document.getElementById("valList");
+    const valDB = document.getElementById("valDB");
+    const valUI = document.getElementById("valUI");
+    const deltaList = document.getElementById("deltaList");
+    const deltaDB = document.getElementById("deltaDB");
+    const deltaUI = document.getElementById("deltaUI");
+
+    const cardList = document.getElementById("cardList");
+    const cardDB = document.getElementById("cardDB");
+    const cardUI = document.getElementById("cardUI");
+
+    const steps = [
+      { t: 0,   list:'["Bumi"]', db:'["Bumi"]', ui:'["Bumi"]', dL:"—",          dD:"—",            dU:"—",            focus:"step1" },
+      { t: 1200,list:'["Bumi","Hujan"]', db:'["Bumi"]', ui:'["Bumi"]', dL:'+ "Hujan"', dD:"(belum)", dU:"(belum)", focus:"step2", pop:["list"] },
+      { t: 2400,list:'["Bumi","Hujan"]', db:'["Bumi","Hujan"]', ui:'["Bumi"]', dL:"0", dD:"StoreValue", dU:"(belum)", focus:"step3", pop:["db"] },
+      { t: 3600,list:'["Bumi","Hujan"]', db:'["Bumi","Hujan"]', ui:'["Bumi","Hujan"]', dL:"0", dD:"0", dU:"refresh", focus:"step4", pop:["ui"] },
+      { t: 4800,list:'[]', db:'[]', ui:'[]', dL:"reset", dD:"ClearTag", dU:"refresh", focus:"step5", pop:["list","db","ui"] },
+    ];
+
+    let animTimeouts = [];
+    let animRunning = false;
+
+    function clearStepHighlights() {
+      ["step1","step2","step3","step4","step5"].forEach(id=>{
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.classList.remove("border-indigo-400/60");
+        el.classList.add("border-slate-800/70");
+      });
+    }
+
+    function highlightStep(id) {
+      clearStepHighlights();
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.classList.remove("border-slate-800/70");
+      el.classList.add("border-indigo-400/60");
+    }
+
+    function popCard(which) {
+      const map = { list: cardList, db: cardDB, ui: cardUI };
+      const el = map[which];
+      if (!el) return;
+      el.classList.remove("pulse-pop");
+      void el.offsetWidth;
+      el.classList.add("pulse-pop");
+    }
+
+    function applyState(s) {
+      valList.textContent = s.list;
+      valDB.textContent = s.db;
+      valUI.textContent = s.ui;
+
+      deltaList.textContent = s.dL;
+      deltaDB.textContent = s.dD;
+      deltaUI.textContent = s.dU;
+
+      // color hints
+      deltaList.className = "text-xs mt-2 " + (String(s.dL).includes("+") ? "text-emerald-300" : "text-slate-400");
+      deltaDB.className = "text-xs mt-2 " + (String(s.dD).toLowerCase().includes("store") ? "text-emerald-300" : "text-slate-400");
+      deltaUI.className = "text-xs mt-2 " + (String(s.dU).toLowerCase().includes("refresh") ? "text-indigo-300" : "text-slate-400");
+
+      highlightStep(s.focus);
+
+      if (s.pop) s.pop.forEach(popCard);
+    }
+
+    function stopStateAnim() {
+      animTimeouts.forEach(clearTimeout);
+      animTimeouts = [];
+      animRunning = false;
+      if (btnPauseAnim) btnPauseAnim.textContent = "Pause";
+    }
+
+    function startStateAnim(resetFirst=false) {
+      if (!valList) return;
+      stopStateAnim();
+      animRunning = true;
+
+      if (resetFirst) applyState(steps[0]);
+
+      steps.forEach((s) => {
+        const to = setTimeout(() => {
+          if (!animRunning) return;
+          applyState(s);
+        }, s.t);
+        animTimeouts.push(to);
+      });
+
+      const loopTo = setTimeout(() => {
+        if (!animRunning) return;
+        startStateAnim(true);
+      }, steps[steps.length - 1].t + 1400);
+      animTimeouts.push(loopTo);
+
+      if (btnPauseAnim) btnPauseAnim.textContent = "Pause";
+    }
+
+    btnReplayAnim?.addEventListener("click", () => startStateAnim(true));
+    btnPauseAnim?.addEventListener("click", () => {
+      if (!animRunning) {
+        startStateAnim(false);
+        btnPauseAnim.textContent = "Pause";
+      } else {
+        stopStateAnim();
+        btnPauseAnim.textContent = "Resume";
+      }
+    });
+
+    renderSlides();
+    setTimerUI();
+  </script>
+</body>
+</html>
